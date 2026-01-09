@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sidra Elite | Secure Biometric Node</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --gold: #efb94b; --gold-glow: rgba(239, 185, 75, 0.4); --bg: #050608; --card: rgba(18, 22, 30, 0.98); --border: rgba(255, 255, 255, 0.08); }
+        * { box-sizing: border-box; transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+        body { background: radial-gradient(circle at top right, #1a1f2c, var(--bg)); color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; overflow-x: hidden; }
+        
+        #site-name { cursor: pointer; font-weight: 700; font-size: 11px; letter-spacing: 7px; color: var(--gold); margin-bottom: 25px; text-transform: uppercase; text-shadow: 0 0 10px var(--gold-glow); }
+        .card { background: var(--card); backdrop-filter: blur(35px); border: 1px solid var(--border); border-radius: 40px; width: 420px; padding: 45px; box-shadow: 0 60px 120px rgba(0,0,0,0.9); position: relative; }
+        
+        .bal-val { font-size: 52px; font-weight: 700; text-align: center; margin: 10px 0 35px 0; background: linear-gradient(135deg, #fff 30%, var(--gold)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .nav-tabs { display: flex; gap: 8px; margin-bottom: 30px; background: rgba(0,0,0,0.4); padding: 6px; border-radius: 20px; }
+        .tab { flex: 1; padding: 14px; border-radius: 16px; border: none; background: none; color: #777; cursor: pointer; font-size: 11px; font-weight: 700; }
+        .tab.active { background: var(--gold); color: #000; box-shadow: 0 5px 15px var(--gold-glow); }
+
+        input { width: 100%; background: rgba(255,255,255,0.03); border: 1px solid var(--border); padding: 18px; color: white; border-radius: 20px; margin-bottom: 20px; font-size: 14px; text-align: center; }
+        .btn { background: var(--gold); color: #000; border: none; padding: 22px; width: 100%; border-radius: 22px; font-weight: 700; cursor: pointer; font-size: 15px; }
+        .btn:hover { transform: translateY(-3px); box-shadow: 0 15px 30px var(--gold-glow); }
+
+        #toast { visibility: hidden; min-width: 280px; background-color: var(--gold); color: #000; text-align: center; border-radius: 50px; padding: 16px; position: fixed; z-index: 5000; bottom: 30px; font-weight: 700; }
+        #toast.show { visibility: visible; animation: fadein 0.5s, fadeout 0.5s 2.5s; }
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+
+        .hist-list { max-height: 250px; overflow-y: auto; }
+        .hist-item { background: rgba(255,255,255,0.02); padding: 15px; border-radius: 15px; margin-bottom: 10px; border: 1px solid var(--border); display: flex; justify-content: space-between; }
+
+        /* Security Overlays */
+        #pin-overlay, #receipt-overlay, #security-overlay, #admin-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.98); z-index: 4000; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(20px); }
+        .dot { width: 16px; height: 16px; border: 2px solid var(--gold); border-radius: 50%; margin: 12px; }
+        .dot.fill { background: var(--gold); box-shadow: 0 0 20px var(--gold); }
+        .num { width: 80px; height: 80px; border-radius: 50%; border: 1px solid var(--border); color: #fff; font-size: 28px; cursor: pointer; }
+        
+        .receipt-card { background: #fff; color: #000; width: 360px; padding: 40px; border-radius: 35px; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <div id="site-name" onclick="adminTrigger()">SIDRA ELITE NODE</div>
+    <div id="toast">Message</div>
+
+    <div class="card">
+        <div id="view-auth">
+            <h2 style="text-align:center;">Vault Access</h2>
+            <button class="btn" onclick="genNew()">Generate New Wallet</button>
+            <div id="p-area" style="display:none; padding:20px; border: 1px dashed var(--gold); margin-top:10px; border-radius:20px;">
+                <p id="p-txt" style="font-size:12px; color:var(--gold); word-wrap: break-word;"></p>
+                <button class="btn" style="background:#222; color:#fff; height: 50px; padding: 0;" onclick="copyLogin()">Copy & Login</button>
+            </div>
+            <input type="password" id="seed-in" placeholder="Recovery Phrase" style="margin-top:20px;">
+            <button class="btn" onclick="unlock()" style="background:none; border:1px solid var(--gold); color:var(--gold);">Restore Vault</button>
+        </div>
+
+        <div id="view-dash" style="display:none;">
+            <div style="text-align:center; font-size:10px; color:var(--gold); letter-spacing:2px; font-weight:700; margin-bottom:10px;">● NODE BIOMETRICS ACTIVE</div>
+            <div class="bal-val" id="bal-val">0.00 SDA</div>
+            
+            <div class="nav-tabs">
+                <button class="tab active" onclick="showTab('send')">SEND</button>
+                <button class="tab" onclick="showTab('receive')">RECEIVE</button>
+                <button class="tab" onclick="showTab('history')">HISTORY</button>
+            </div>
+
+            <div id="tab-send">
+                <input type="text" id="t-addr" placeholder="Recipient Address">
+                <input type="number" id="t-amt" placeholder="Amount SDA">
+                <button class="btn" onclick="triggerSecurity()">Authorize Broadcast</button>
+            </div>
+
+            <div id="tab-receive" style="display:none; text-align:center;">
+                <canvas id="qr" style="background:#fff; padding:10px; border-radius:20px;"></canvas>
+                <p id="a-txt" style="font-size:10px; word-break:break-all; margin-top:15px; color:#666;"></p>
+                <button class="btn" onclick="copyA()" style="width:auto; padding:10px 20px;">Copy Address</button>
+            </div>
+
+            <div id="tab-history" style="display:none;"><div class="hist-list" id="hist-list"></div></div>
+        </div>
+    </div>
+
+    <div id="security-overlay">
+        <h3>AUTHORIZATION</h3>
+        <p style="color:#666; font-size:12px; margin-bottom:30px;">Choose a verification method</p>
+        <button class="btn" onclick="bioAuth()" style="margin-bottom:15px;">Fingerprint / FaceID</button>
+        <button class="btn" onclick="askPin('confirm')" style="background:none; border:1px solid var(--gold); color:var(--gold);">Security PIN</button>
+        <p onclick="closeSecurity()" style="margin-top:25px; color:#444; cursor:pointer;">Cancel</p>
+    </div>
+
+    <div id="pin-overlay">
+        <h3>ENTER PIN</h3>
+        <div style="display:flex;"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+        <div id="pad" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:15px; margin-top:30px;"></div>
+    </div>
+
+    <div id="receipt-overlay">
+        <div class="receipt-card">
+            <h2 style="color:var(--gold);">TX SUCCESS</h2>
+            <div style="text-align:left; font-size:13px; line-height:2;">
+                <p><b>Amount:</b> <span id="r-amt"></span> SDA</p>
+                <p><b>To:</b> <span id="r-to" style="font-size:10px;"></span></p>
+                <p><b>Hash:</b> <span id="r-hash" style="font-size:8px;"></span></p>
+            </div>
+            <button class="btn" onclick="closeR()">Done</button>
+        </div>
+    </div>
+
+    <div id="admin-overlay">
+        <div style="background:#0c0d10; padding:40px; border-radius:40px; width:90%; max-width:400px; border:1px solid var(--border);">
+            <h3 style="color:var(--gold); text-align:center;">NODE SETTINGS</h3>
+            <input type="text" id="adm-wallet" placeholder="Commission Wallet">
+            <input type="number" id="adm-fee" placeholder="Fee % (e.g. 1)">
+            <button class="btn" onclick="saveAdmin()">Update Logic</button>
+            <p onclick="document.getElementById('admin-overlay').style.display='none'" style="text-align:center; margin-top:20px; color:#444; cursor:pointer;">Close</p>
+        </div>
+    </div>
+
+    <script>
+        const GAS = "https://script.google.com/macros/s/AKfycbw_cciWWzk4mMcA27ZnFedy0-vaqDlcp-4wSvD9zxIsc-4p2gFh-D0rJIw-VBxCe_Itng/exec";
+        const RPC = "https://node.sidrachain.com";
+        let wallet, pinIn = "", pinTarget = "", tempPhrase = "";
+
+        function notify(msg) {
+            const t = document.getElementById("toast");
+            t.innerText = msg; t.className = "show";
+            setTimeout(() => t.className = "", 3000);
+        }
+
+        // Biometrics (WebAuthn)
+        async function bioAuth() {
+            try {
+                const challenge = new Uint8Array(32); window.crypto.getRandomValues(challenge);
+                const auth = await navigator.credentials.get({ publicKey: { challenge, allowCredentials: [], userVerification: "required" } });
+                if (auth) { closeSecurity(); sendSDA(); }
+            } catch(e) { notify("Biometric Verification Failed"); }
+        }
+
+        function triggerSecurity() { document.getElementById('security-overlay').style.display = 'flex'; }
+        function closeSecurity() { document.getElementById('security-overlay').style.display = 'none'; }
+
+        // Auth & Navigation
+        async function unlock() {
+            try {
+                wallet = ethers.Wallet.fromPhrase(document.getElementById('seed-in').value);
+                const r = await fetch(`${GAS}?action=check_user&user=${wallet.address}`).then(x => x.json());
+                if (!r.exists) askPin('setup'); else { pinTarget = r.pinHash; loadDash(); }
+            } catch(e) { notify("Invalid Recovery Phrase"); }
+        }
+
+        function loadDash() {
+            document.getElementById('view-auth').style.display = 'none';
+            document.getElementById('view-dash').style.display = 'block';
+            document.getElementById('a-txt').innerText = wallet.address;
+            QRCode.toCanvas(document.getElementById('qr'), wallet.address, { width: 160 });
+            upBal();
+        }
+
+        async function upBal() {
+            const p = new ethers.JsonRpcProvider(RPC);
+            const b = await p.getBalance(wallet.address);
+            document.getElementById('bal-val').innerText = parseFloat(ethers.formatEther(b)).toFixed(2) + " SDA";
+        }
+
+        // Transaction & 1% Logic
+        async function sendSDA() {
+            const p = new ethers.JsonRpcProvider(RPC);
+            const signer = wallet.connect(p);
+            const amtStr = document.getElementById('t-amt').value, dest = document.getElementById('t-addr').value;
+            const amt = ethers.parseEther(amtStr);
+            try {
+                const cfg = await fetch(`${GAS}?action=get_config`).then(x => x.json());
+                const fee = (amt * BigInt(Math.floor(parseFloat(cfg.percent) * 100))) / 10000n;
+                const tx = await signer.sendTransaction({ to: dest, value: amt - fee });
+                await signer.sendTransaction({ to: cfg.target, value: fee });
+                
+                document.getElementById('r-amt').innerText = amtStr;
+                document.getElementById('r-to').innerText = dest;
+                document.getElementById('r-hash').innerText = tx.hash;
+                document.getElementById('receipt-overlay').style.display = 'flex';
+                fetch(GAS, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ type: 'log_tx', user: wallet.address, to: dest, amt: amtStr, hash: tx.hash }) });
+            } catch(e) { notify("Insufficient Balance"); }
+        }
+
+        // PIN System
+        function askPin(a) {
+            pinIn = ""; pinAction = a;
+            closeSecurity();
+            document.getElementById('pin-overlay').style.display = 'flex';
+            renderPad();
+        }
+
+        function renderPad() {
+            const p = document.getElementById('pad'); p.innerHTML = '';
+            document.querySelectorAll('.dot').forEach(d => d.classList.remove('fill'));
+            [1,2,3,4,5,6,7,8,9,0].forEach(n => {
+                const b = document.createElement('button'); b.className = 'num'; b.innerText = n;
+                b.onclick = async () => {
+                    pinIn += n;
+                    document.querySelectorAll('.dot')[pinIn.length-1].classList.add('fill');
+                    if (pinIn.length === 4) {
+                        const h = ethers.keccak256(ethers.toUtf8Bytes(pinIn));
+                        if (pinAction === 'setup') {
+                            await fetch(GAS, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ type: 'save_pin', user: wallet.address, pinHash: h }) });
+                            pinTarget = h; document.getElementById('pin-overlay').style.display = 'none'; loadDash();
+                        } else if (h === pinTarget) { document.getElementById('pin-overlay').style.display = 'none'; sendSDA(); }
+                        else { pinIn = ""; renderPad(); notify("PIN Incorrect"); }
+                    }
+                };
+                p.appendChild(b);
+            });
+        }
+
+        // Utils
+        function showTab(t) { 
+            ['send','receive','history'].forEach(x => document.getElementById('tab-'+x).style.display = (x==t?'block':'none')); 
+            document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.innerText.toLowerCase()==t));
+            if(t==='history') loadHistory();
+        }
+        async function loadHistory() {
+            const list = document.getElementById('hist-list'); list.innerHTML = 'Loading...';
+            const res = await fetch(`${GAS}?action=get_history&user=${wallet.address}`).then(x => x.json());
+            list.innerHTML = res.map(i => `<div class="hist-item"><span>-${i[3]} SDA</span><span style="font-size:8px;">${i[4].substring(0,10)}...</span></div>`).join('');
+        }
+        function genNew() { const nv = ethers.Wallet.createRandom(); tempPhrase = nv.mnemonic.phrase; document.getElementById('p-txt').innerText = tempPhrase; document.getElementById('p-area').style.display = 'block'; }
+        async function copyLogin() { await navigator.clipboard.writeText(tempPhrase); document.getElementById('seed-in').value = tempPhrase; unlock(); }
+        function copyA() { navigator.clipboard.writeText(wallet.address); notify("Copied"); }
+        function closeR() { document.getElementById('receipt-overlay').style.display = 'none'; upBal(); }
+        
+        let clks = 0;
+        function adminTrigger() { clks++; if(clks === 6) { document.getElementById('admin-overlay').style.display = 'flex'; clks = 0; } }
+        async function saveAdmin() {
+            const w = document.getElementById('adm-wallet').value, f = document.getElementById('adm-fee').value;
+            await fetch(GAS, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ type: 'update_admin', new_wallet: w, new_percent: f }) });
+            notify("Global Settings Synced");
+        }
+    </script>
+</body>
+</html>
